@@ -21,7 +21,14 @@
 
 const crypto = require("crypto");
 
-const CLIENT_VERSION = "2.14.0";
+// Toyota's gateway checks both of these. Since 2026-12-16 it refuses every
+// call without x-osname ("Missing required field: x-osname") and refuses app
+// versions it considers too old ("2.14.0 is not allowed"). The version is
+// also the HMAC key for x-client-ref, so both headers follow it. When Toyota
+// raises the minimum again, set clientVersion in the module config to the
+// current MyToyota app version instead of waiting for a code change.
+const DEFAULT_CLIENT_VERSION = "2.26.1";
+const DEFAULT_CLIENT_OS_NAME = "Android";
 const API_BASE_URL = "https://ctpa-oneapi.tceu-ctp-prd.toyotaconnectedeurope.io";
 
 const CLIENT_ID = "oneapp";
@@ -73,10 +80,12 @@ function guidFromIdToken(idToken) {
 }
 
 class MyToyota {
-  constructor(username, password, log = () => {}) {
+  constructor(username, password, log = () => {}, options = {}) {
     this.username = username;
     this.password = password;
     this.log = log;
+    this.clientVersion = options.clientVersion || DEFAULT_CLIENT_VERSION;
+    this.clientOsName = options.clientOsName || DEFAULT_CLIENT_OS_NAME;
     this.token = null;
     this.refreshToken = null;
     this.guid = null;
@@ -213,9 +222,10 @@ class MyToyota {
       "x-api-key": API_KEY,
       "x-guid": this.guid,
       "guid": this.guid,
-      "x-client-ref": hmacSha256(CLIENT_VERSION, this.guid),
+      "x-client-ref": hmacSha256(this.clientVersion, this.guid),
       "x-correlationid": crypto.randomUUID(),
-      "x-appversion": CLIENT_VERSION,
+      "x-appversion": this.clientVersion,
+      "x-osname": this.clientOsName,
       "x-channel": "ONEAPP",
       "x-brand": "T",
       "x-region": "EU",
@@ -240,7 +250,10 @@ class MyToyota {
       this.refreshToken = null;
       await this.ensureToken();
       const retry = await this.fetchJson(url, { method: "GET", headers: this.headers(vin) });
-      if (!retry.ok) throw new ToyotaApiError(`GET ${endpoint} returned HTTP ${retry.status}`);
+      if (!retry.ok) {
+        const text = await retry.text().catch(() => "");
+        throw new ToyotaApiError(`GET ${endpoint} returned HTTP ${retry.status}. ${text.slice(0, 200)}`);
+      }
       return retry.json();
     }
 

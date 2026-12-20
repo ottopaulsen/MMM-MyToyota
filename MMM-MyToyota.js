@@ -24,6 +24,11 @@ Module.register("MMM-MyToyota", {
         // Optional. Only needed if the account has more than one car;
         // otherwise the first vehicle on the account is used.
         vin: "",
+        // Leave empty to use the built-in values. Toyota refuses calls from
+        // app versions it considers too old; if the log says a version "is
+        // not allowed", set clientVersion to the current MyToyota app version.
+        clientVersion: "",
+        clientOsName: "",
 
         // Toyota's servers update roughly every 15 minutes, and polling
         // harder does not produce fresher data.

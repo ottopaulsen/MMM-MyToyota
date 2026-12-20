@@ -183,7 +183,10 @@ module.exports = NodeHelper.create({
         "No username/password configured - add username and password to your MMM-MyToyota config"
       );
     }
-    this.api = new MyToyota(username, password, (...a) => this.log(...a));
+    this.api = new MyToyota(username, password, (...a) => this.log(...a), {
+      clientVersion: this.config.clientVersion,
+      clientOsName: this.config.clientOsName
+    });
   },
 
   async resolveVin() {
@@ -219,17 +222,24 @@ module.exports = NodeHelper.create({
 
       // Only the electric/telemetry read is essential; the rest are best effort
       // so one failing endpoint cannot blank the whole display.
+      // Keep the first failure so that, if everything fails, the log says why
+      // (Toyota tells us when it rejects a header or an app version).
+      let firstError = null;
+      const bestEffort = (what, promise) => promise.catch((e) => {
+        this.log(this.name + ": " + what + ": " + e.message);
+        if (!firstError) firstError = e;
+        return null;
+      });
       const [electric, telemetry, location, status] = await Promise.all([
-        this.api.getElectricStatus(vin).catch((e) => { this.log(this.name + ": electric: " + e.message); return null; }),
-        this.api.getTelemetry(vin).catch((e) => { this.log(this.name + ": telemetry: " + e.message); return null; }),
-        this.config.showPosition === false
-          ? null
-          : this.api.getLocation(vin).catch((e) => { this.log(this.name + ": location: " + e.message); return null; }),
-        this.api.getStatus(vin).catch((e) => { this.log(this.name + ": status: " + e.message); return null; })
+        bestEffort("electric", this.api.getElectricStatus(vin)),
+        bestEffort("telemetry", this.api.getTelemetry(vin)),
+        this.config.showPosition === false ? null : bestEffort("location", this.api.getLocation(vin)),
+        bestEffort("status", this.api.getStatus(vin))
       ]);
 
       if (!electric && !telemetry && !location && !status) {
-        throw new Error("All Toyota endpoints failed");
+        if (firstError instanceof ToyotaLoginError) throw firstError;
+        throw new Error("All Toyota endpoints failed" + (firstError ? ": " + firstError.message : ""));
       }
 
       this.log(this.name + ": raw data\n" + JSON.stringify({ electric, telemetry, location, status }, null, 2));

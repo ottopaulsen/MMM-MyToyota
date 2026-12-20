@@ -34,6 +34,8 @@ There is nothing to install: the module has no npm dependencies. `svg.js`
 | `username`               | –       | Your MyToyota account name, the same one the phone app uses. Required.                                 |
 | `password`               | –       | Your MyToyota password. Required. Keep it out of git — see below.                                      |
 | `vin`                    | –       | Only needed when the account has more than one car. Otherwise the first vehicle is used.               |
+| `clientVersion`          | –       | MyToyota app version sent to Toyota. Leave empty to use the built-in value. See [When Toyota changes the API](#when-toyota-changes-the-api). |
+| `clientOsName`           | –       | Operating system sent to Toyota (`Android` or `iOS`). Leave empty to use the built-in value (`Android`). |
 | `refreshIntervalSeconds` | `900`   | How often to poll. Toyota refreshes roughly every 15 minutes, so polling harder gains nothing.         |
 | `size`                   | `300`   | Width of the drawing in pixels.                                                                        |
 | `showDistance`           | `true`  | Show the odometer reading.                                                                             |
@@ -74,6 +76,21 @@ drawing rather than shown as blank.
 
 Override anything in `MMM-MyToyota.css`. The outer element has class
 `MMM-MyToyota`.
+
+## When Toyota changes the API
+
+Toyota does not document this API and changes it from time to time. The
+module then shows `ERROR` or `LOGIN_FAILED`, and the MagicMirror log tells
+what Toyota answered. Set `logging: true` to see more.
+
+Toyota refuses calls from app versions it considers too old. If the log says
+something like `2.26.1 is not allowed`, look up the current version of the
+MyToyota app in Google Play or the App Store and set it in the config:
+
+    clientVersion: "2.27.0",
+
+Since 2026-12-16 Toyota also requires the operating system to be sent
+(`x-osname`). The module sends `Android` unless `clientOsName` says otherwise.
 
 ## Credits
 
